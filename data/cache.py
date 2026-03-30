@@ -17,12 +17,16 @@ class Cache:
         path = self._path(ticker, data_type)
         if not path.exists():
             return None
-        with open(path) as f:
-            entry = json.load(f)
-        if time.time() > entry["expires_at"]:
+        try:
+            with open(path) as f:
+                entry = json.load(f)
+            if time.time() > entry["expires_at"]:
+                path.unlink(missing_ok=True)
+                return None
+            return entry["data"]
+        except (json.JSONDecodeError, KeyError):
             path.unlink(missing_ok=True)
             return None
-        return entry["data"]
 
     def set(self, ticker: str, data_type: str, data, ttl_seconds: int):
         path = self._path(ticker, data_type)

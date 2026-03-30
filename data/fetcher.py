@@ -1,9 +1,23 @@
 import os
+import json
 from pathlib import Path
 import pandas as pd
 import yfinance as yf
 from dotenv import load_dotenv
 from data.cache import Cache
+
+
+def _make_serializable(obj):
+    """Convert a dict so all values are JSON-serializable (handles Timestamps, etc.)."""
+    if isinstance(obj, dict):
+        return {k: _make_serializable(v) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_make_serializable(i) for i in obj]
+    if isinstance(obj, (pd.Timestamp,)):
+        return obj.isoformat()
+    if hasattr(obj, 'item'):  # numpy scalar
+        return obj.item()
+    return obj
 
 load_dotenv()
 
@@ -71,11 +85,11 @@ class DataFetcher:
             "calls": chain.calls,
             "puts": chain.puts,
         }
-        self.cache.set(ticker, "options", {
+        self.cache.set(ticker, "options", _make_serializable({
             "expirations": result["expirations"],
             "calls": chain.calls.to_dict(orient="list"),
             "puts": chain.puts.to_dict(orient="list"),
-        }, TTL_OPTIONS)
+        }), TTL_OPTIONS)
         return result
 
     def get_options_for_expiry(self, ticker: str, expiry: str) -> dict | None:
